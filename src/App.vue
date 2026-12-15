@@ -1,31 +1,48 @@
 <script setup>
-import BotonCalc from './components/BotonCalc.vue'
+import { aVisible } from './lib/formato.js'
+import PantallaCalc from './components/PantallaCalc.vue'
+import TecladoBasico from './components/TecladoBasico.vue'
+import { useCalculadora } from './composables/useCalculadora.js'
 
-const botones = [
-  { etiqueta: '7', tipo: 'numero' },
-  { etiqueta: '+', tipo: 'operador' },
-  { etiqueta: 'sin', tipo: 'funcion' },
-  { etiqueta: '=', tipo: 'igual' },
-  { etiqueta: 'C', tipo: 'borrar' },
-  { etiqueta: 'MC', tipo: 'memoria' },
-]
+const {
+  expresion,
+  error,
+  esIgual,
+  vistaPrevia,
+  pulsar,
+  borrar,
+  retroceso,
+  cambiarSigno,
+  calcular,
+} = useCalculadora()
 
-function registrarPulsacion(etiqueta) {
-  console.log(etiqueta)
+const acciones = {
+  C: borrar,
+  '⌫': retroceso,
+  '±': cambiarSigno,
+  '=': calcular,
+}
+
+function manejarTecla(valor) {
+  const accion = acciones[valor]
+  if (accion) {
+    accion()
+  } else {
+    pulsar(valor)
+  }
 }
 </script>
 
 <template>
   <main class="flex min-h-screen flex-col items-center justify-center gap-8 bg-slate-950 p-6 text-cyan-300">
     <h1 class="text-4xl font-bold">Calculadora Neon</h1>
-    <div class="grid grid-cols-3 gap-4">
-      <BotonCalc
-        v-for="boton in botones"
-        :key="boton.tipo"
-        :etiqueta="boton.etiqueta"
-        :tipo="boton.tipo"
-        @pulsar="registrarPulsacion(boton.etiqueta)"
+    <div class="flex w-full max-w-sm flex-col gap-4">
+      <PantallaCalc
+        :expresion="`${aVisible(expresion)}${esIgual ? ' =' : ''}`"
+        :resultado="vistaPrevia"
+        :error="error"
       />
+      <TecladoBasico @tecla="manejarTecla" />
     </div>
   </main>
 </template>
