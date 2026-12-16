@@ -65,7 +65,7 @@ function tokenizar(texto) {
       const inicio = posicion
       posicion += 1
 
-      while (esLetra(texto[posicion])) {
+      while (esLetra(texto[posicion]) || esDigito(texto[posicion])) {
         posicion += 1
       }
 
@@ -121,6 +121,49 @@ function calcularFactorial(valor) {
     resultado *= numero
   }
 
+  return resultado
+}
+
+function validarEnteroSeguro(valor, nombre) {
+  if (!Number.isSafeInteger(valor)) {
+    throw new Error(`${nombre} requiere un entero seguro`)
+  }
+}
+
+function calcularMcd(a, b) {
+  validarEnteroSeguro(a, 'MCD')
+  validarEnteroSeguro(b, 'MCD')
+
+  let primero = Math.abs(a)
+  let segundo = Math.abs(b)
+  while (segundo !== 0) {
+    const resto = primero % segundo
+    primero = segundo
+    segundo = resto
+  }
+  return primero
+}
+
+function calcularCombinacion(n, r, permutacion = false) {
+  validarEnteroSeguro(n, permutacion ? 'nPr' : 'nCr')
+  validarEnteroSeguro(r, permutacion ? 'nPr' : 'nCr')
+  if (n < 0 || r < 0 || r > n) {
+    throw new Error(`${permutacion ? 'nPr' : 'nCr'} requiere 0 ≤ r ≤ n`)
+  }
+
+  if (permutacion) {
+    let resultado = 1
+    for (let indice = 0; indice < r; indice += 1) {
+      resultado *= n - indice
+    }
+    return resultado
+  }
+
+  const cantidad = Math.min(r, n - r)
+  let resultado = 1
+  for (let indice = 1; indice <= cantidad; indice += 1) {
+    resultado = (resultado * (n - cantidad + indice)) / indice
+  }
   return resultado
 }
 
@@ -319,11 +362,13 @@ export function evaluar(texto, opciones = {}) {
         }
       }
 
-      if (argumentos.length !== 1) {
-        throw new Error(`La función ${nombre} requiere exactamente un argumento`)
+      const funcion = funciones[nombre]
+      if (!funcion.aridades.includes(argumentos.length)) {
+        const aridades = funcion.aridades.join(' o ')
+        throw new Error(`La función ${nombre} requiere ${aridades} argumento(s)`)
       }
 
-      return funciones[nombre](argumentos[0])
+      return funcion.calcular(argumentos)
     }
 
     if (nombre === 'pi') {
@@ -349,6 +394,10 @@ export function evaluar(texto, opciones = {}) {
     return angulo === 'DEG' ? (valor * Math.PI) / 180 : valor
   }
 
+  function convertirResultadoAngular(valor) {
+    return angulo === 'DEG' ? (valor * 180) / Math.PI : valor
+  }
+
   function validarLogaritmo(valor) {
     if (valor <= 0) {
       throw new Error('Logaritmo de 0 o de un número negativo')
@@ -356,31 +405,87 @@ export function evaluar(texto, opciones = {}) {
   }
 
   const funciones = {
-    sqrt: (valor) => {
+    sqrt: { aridades: [1], calcular: ([valor]) => {
       if (valor < 0) {
         throw new Error('No se puede calcular la raíz cuadrada de un número negativo')
       }
       return Math.sqrt(valor)
-    },
-    sin: (valor) => Math.sin(convertirAngulo(valor)),
-    cos: (valor) => Math.cos(convertirAngulo(valor)),
-    tan: (valor) => Math.tan(convertirAngulo(valor)),
-    log: (valor) => {
+    } },
+    cbrt: { aridades: [1], calcular: ([valor]) => Math.cbrt(valor) },
+    nroot: { aridades: [2], calcular: ([valor, indice]) => {
+      if (!Number.isSafeInteger(indice) || indice === 0) {
+        throw new Error('nroot requiere un índice entero distinto de cero')
+      }
+      if (valor < 0 && Math.abs(indice) % 2 === 0) {
+        throw new Error('Una raíz de índice par no admite una base negativa')
+      }
+      return valor < 0
+        ? -Math.pow(-valor, 1 / indice)
+        : Math.pow(valor, 1 / indice)
+    } },
+    sin: { aridades: [1], calcular: ([valor]) => Math.sin(convertirAngulo(valor)) },
+    cos: { aridades: [1], calcular: ([valor]) => Math.cos(convertirAngulo(valor)) },
+    tan: { aridades: [1], calcular: ([valor]) => {
+      const anguloEnRadianes = convertirAngulo(valor)
+      if (Math.abs(Math.cos(anguloEnRadianes)) < 1e-12) {
+        throw new Error('Tangente no definida para este ángulo')
+      }
+      return Math.tan(anguloEnRadianes)
+    } },
+    asin: { aridades: [1], calcular: ([valor]) => convertirResultadoAngular(Math.asin(valor)) },
+    acos: { aridades: [1], calcular: ([valor]) => convertirResultadoAngular(Math.acos(valor)) },
+    atan: { aridades: [1], calcular: ([valor]) => convertirResultadoAngular(Math.atan(valor)) },
+    sinh: { aridades: [1], calcular: ([valor]) => Math.sinh(valor) },
+    cosh: { aridades: [1], calcular: ([valor]) => Math.cosh(valor) },
+    tanh: { aridades: [1], calcular: ([valor]) => Math.tanh(valor) },
+    log: { aridades: [1], calcular: ([valor]) => {
       validarLogaritmo(valor)
       return Math.log10(valor)
-    },
-    ln: (valor) => {
+    } },
+    log2: { aridades: [1], calcular: ([valor]) => {
+      validarLogaritmo(valor)
+      return Math.log2(valor)
+    } },
+    logb: { aridades: [2], calcular: ([valor, base]) => {
+      validarLogaritmo(valor)
+      validarLogaritmo(base)
+      if (base === 1) {
+        throw new Error('La base del logaritmo no puede ser 1')
+      }
+      return Math.log(valor) / Math.log(base)
+    } },
+    ln: { aridades: [1], calcular: ([valor]) => {
       validarLogaritmo(valor)
       return Math.log(valor)
-    },
-    abs: (valor) => Math.abs(valor),
-    factorial: (valor) => calcularFactorial(valor),
+    } },
+    abs: { aridades: [1], calcular: ([valor]) => Math.abs(valor) },
+    floor: { aridades: [1], calcular: ([valor]) => Math.floor(valor) },
+    ceil: { aridades: [1], calcular: ([valor]) => Math.ceil(valor) },
+    round: { aridades: [1], calcular: ([valor]) => Math.round(valor) },
+    factorial: { aridades: [1], calcular: ([valor]) => calcularFactorial(valor) },
+    ncr: { aridades: [2], calcular: ([n, r]) => calcularCombinacion(n, r) },
+    npr: { aridades: [2], calcular: ([n, r]) => calcularCombinacion(n, r, true) },
+    mcd: { aridades: [2], calcular: ([a, b]) => calcularMcd(a, b) },
+    gcd: { aridades: [2], calcular: ([a, b]) => calcularMcd(a, b) },
+    mcm: { aridades: [2], calcular: ([a, b]) => {
+      const mcd = calcularMcd(a, b)
+      return mcd === 0 ? 0 : Math.abs((a / mcd) * b)
+    } },
+    lcm: { aridades: [2], calcular: ([a, b]) => {
+      const mcd = calcularMcd(a, b)
+      return mcd === 0 ? 0 : Math.abs((a / mcd) * b)
+    } },
+    random: { aridades: [0], calcular: () => Math.random() },
   }
 
   const resultado = expresion()
   const sobrante = tokenActual()
   if (sobrante) {
     throw new Error(`Texto sobrante en la posición ${sobrante.posicion + 1}`)
+  }
+
+  if (!Number.isFinite(resultado)) {
+    throw new Error('El resultado no es un número finito')
   }
 
   return resultado

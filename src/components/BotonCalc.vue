@@ -54,6 +54,6 @@ function emitirPulsar() {
     ]"
     @click="emitirPulsar"
   >
-    {{ etiqueta }}
+    <slot>{{ etiqueta }}</slot>
   </button>
 </template>

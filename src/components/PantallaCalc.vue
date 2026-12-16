@@ -1,4 +1,6 @@
 <script setup>
+import { formatearResultado } from '../lib/formato.js'
+
 defineProps({
   expresion: {
     type: String,
@@ -23,7 +25,7 @@ defineProps({
       class="mt-2 min-h-12 break-all text-4xl font-bold text-neon-cyan drop-shadow-[0_0_12px_#00f0ff99]"
       :class="{ 'text-neon-orange drop-shadow-[0_0_12px_#ff8a0099]': error }"
     >
-      {{ error || (resultado === null ? '' : resultado) }}
+      {{ error || (resultado === null ? '' : formatearResultado(resultado)) }}
     </p>
   </section>
 </template>

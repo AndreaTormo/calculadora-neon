@@ -3,7 +3,9 @@ import { evaluar } from '../lib/parser.js'
 
 export function useCalculadora() {
   const expresion = ref('')
+  const angulo = ref('RAD')
   const ans = ref(0)
+  const resultadoCalculado = ref(null)
   const error = ref(null)
   const esIgual = ref(false)
 
@@ -12,8 +14,12 @@ export function useCalculadora() {
       return null
     }
 
+    if (esIgual.value && resultadoCalculado.value !== null) {
+      return resultadoCalculado.value
+    }
+
     try {
-      return evaluar(expresion.value, { angulo: 'RAD', ans: ans.value })
+      return evaluar(expresion.value, { angulo: angulo.value, ans: ans.value })
     } catch {
       return null
     }
@@ -73,16 +79,38 @@ export function useCalculadora() {
     esIgual.value = false
   }
 
+  function cambiarAngulo() {
+    angulo.value = angulo.value === 'RAD' ? 'DEG' : 'RAD'
+    error.value = null
+    esIgual.value = false
+  }
+
+  function cerrarParentesisPendientes(texto) {
+    let abiertos = 0
+    for (const caracter of texto) {
+      if (caracter === '(') {
+        abiertos += 1
+      } else if (caracter === ')') {
+        abiertos -= 1
+      }
+    }
+    return texto + ')'.repeat(Math.max(0, abiertos))
+  }
+
   function calcular() {
     if (!expresion.value) {
       return
     }
 
+    expresion.value = cerrarParentesisPendientes(expresion.value)
     try {
-      ans.value = evaluar(expresion.value, { angulo: 'RAD', ans: ans.value })
+      const resultado = evaluar(expresion.value, { angulo: angulo.value, ans: ans.value })
+      ans.value = resultado
+      resultadoCalculado.value = resultado
       error.value = null
       esIgual.value = true
     } catch (errorCalculando) {
+      resultadoCalculado.value = null
       error.value = errorCalculando.message
       esIgual.value = true
     }
@@ -90,6 +118,7 @@ export function useCalculadora() {
 
   return {
     expresion,
+    angulo,
     ans,
     error,
     esIgual,
@@ -98,6 +127,7 @@ export function useCalculadora() {
     borrar,
     retroceso,
     cambiarSigno,
+    cambiarAngulo,
     calcular,
   }
 }

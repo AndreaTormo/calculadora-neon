@@ -2,10 +2,12 @@
 import { aVisible } from './lib/formato.js'
 import PantallaCalc from './components/PantallaCalc.vue'
 import TecladoBasico from './components/TecladoBasico.vue'
+import TecladoCientifico from './components/TecladoCientifico.vue'
 import { useCalculadora } from './composables/useCalculadora.js'
 
 const {
   expresion,
+  angulo,
   error,
   esIgual,
   vistaPrevia,
@@ -13,6 +15,7 @@ const {
   borrar,
   retroceso,
   cambiarSigno,
+  cambiarAngulo,
   calcular,
 } = useCalculadora()
 
@@ -43,6 +46,11 @@ function manejarTecla(valor) {
         :error="error"
       />
       <TecladoBasico @tecla="manejarTecla" />
+      <TecladoCientifico
+        :angulo="angulo"
+        @tecla="manejarTecla"
+        @cambiar-angulo="cambiarAngulo"
+      />
     </div>
   </main>
 </template>
