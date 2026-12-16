@@ -5,6 +5,7 @@ import PantallaCalc from './components/PantallaCalc.vue'
 import TecladoBasico from './components/TecladoBasico.vue'
 import TecladoCientifico from './components/TecladoCientifico.vue'
 import PanelProgramador from './components/PanelProgramador.vue'
+import PanelAvanzado from './components/PanelAvanzado.vue'
 import SelectorModo from './components/SelectorModo.vue'
 import { useCalculadora } from './composables/useCalculadora.js'
 import { useProgramador } from './composables/useProgramador.js'
@@ -50,11 +51,17 @@ function manejarTecla(valor) {
 </script>
 
 <template>
-  <main class="flex min-h-screen flex-col items-center justify-center gap-8 bg-slate-950 p-6 text-cyan-300">
+  <main
+    class="flex min-h-screen flex-col items-center gap-8 bg-slate-950 p-6 text-cyan-300"
+    :class="modo === 'avanzado' ? 'justify-start' : 'justify-center'"
+  >
     <h1 class="text-4xl font-bold">Calculadora Neon</h1>
     <SelectorModo :modo="modo" @cambiar="modo = $event" />
-    <div class="flex w-full max-w-sm flex-col gap-4">
-      <template v-if="modo !== 'programador'">
+    <div
+      class="flex w-full flex-col gap-4"
+      :class="modo === 'avanzado' ? 'max-w-5xl' : 'max-w-sm'"
+    >
+      <template v-if="modo === 'basico' || modo === 'cientifico'">
         <PantallaCalc
           :expresion="`${aVisible(expresion)}${esIgual ? ' =' : ''}`"
           :resultado="vistaPrevia"
@@ -69,7 +76,7 @@ function manejarTecla(valor) {
         />
       </template>
       <PanelProgramador
-        v-else
+        v-else-if="modo === 'programador'"
         :valor="valorProgramador"
         :digitos-validos="digitosValidos"
         :bits="bits"
@@ -77,6 +84,7 @@ function manejarTecla(valor) {
         @operacion="operacionProgramador"
         @bit="cambiarBit"
       />
+      <PanelAvanzado v-else-if="modo === 'avanzado'" />
     </div>
   </main>
 </template>
