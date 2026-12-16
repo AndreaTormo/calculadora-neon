@@ -5,6 +5,17 @@ import { resolverCuadratica, resolverSistema2x2 } from '../lib/ecuaciones.js'
 import { calcularEnteros } from '../lib/enteros.js'
 import { CATEGORIAS, convertirTodas, obtenerUnidades } from '../lib/unidades.js'
 import { formatearResultado } from '../lib/formato.js'
+import { useHistorial } from '../composables/useHistorial.js'
+
+const props = defineProps({
+  recuperacion: {
+    type: Object,
+    default: null,
+  },
+})
+
+const emit = defineEmits(['resultado'])
+const { registrar } = useHistorial()
 
 const claseCampo =
   'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-neon-cyan outline-none transition-colors focus:border-neon-cyan'
@@ -14,6 +25,8 @@ const claseError =
 const claseResultado = 'mt-3 rounded-xl border border-neon-cyan/20 bg-slate-950 p-3 text-sm'
 const claseResultadoTitulo = 'text-[11px] uppercase tracking-widest text-slate-500'
 const claseValor = 'font-mono text-base text-neon-cyan'
+const claseGuardar =
+  'shrink-0 whitespace-nowrap rounded-lg border border-neon-cyan/40 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neon-cyan transition-colors hover:bg-neon-cyan/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40'
 
 function evaluar(calculo) {
   try {
@@ -61,6 +74,7 @@ const modaTexto = computed(() => {
     ? modas.map((valor) => formatearResultado(valor)).join(', ')
     : 'No hay moda'
 })
+const mediaGuardable = computed(() => estadistica.value.datos?.media ?? null)
 
 const coeficienteA = ref(1)
 const coeficienteB = ref(-3)
@@ -68,6 +82,13 @@ const coeficienteC = ref(2)
 const cuadratica = computed(() =>
   evaluar(() => resolverCuadratica(coeficienteA.value, coeficienteB.value, coeficienteC.value)),
 )
+const raizGuardable = computed(() => {
+  const datos = cuadratica.value.datos
+  if (!datos || datos.raices.length === 0) {
+    return null
+  }
+  return datos.raices[0]
+})
 
 const sistemaA1 = ref(1)
 const sistemaB1 = ref(1)
@@ -87,10 +108,15 @@ const sistema = computed(() =>
     ),
   ),
 )
+const xSistemaGuardable = computed(() => {
+  const datos = sistema.value.datos
+  return datos?.tipo === 'unica' ? datos.x : null
+})
 
 const enteroA = ref(84)
 const enteroB = ref(36)
 const enteros = computed(() => evaluar(() => calcularEnteros(enteroA.value, enteroB.value)))
+const mcdGuardable = computed(() => enteros.value.datos?.mcd ?? null)
 
 const categoriaConversion = ref('longitud')
 const valorConversion = ref(1)
@@ -101,10 +127,65 @@ const conversion = computed(() =>
     convertirTodas(categoriaConversion.value, valorConversion.value, unidadOrigen.value),
   ),
 )
+const primeraUnidad = computed(() => unidadesCategoria.value[0] ?? null)
+const etiquetaUnidadOrigen = computed(
+  () =>
+    unidadesCategoria.value.find((unidad) => unidad.id === unidadOrigen.value)?.etiqueta ??
+    unidadOrigen.value,
+)
+const conversionGuardable = computed(() => conversion.value.datos?.[0]?.valor ?? null)
+
+function guardar(expresion, resultado) {
+  if (resultado === null || resultado === undefined) {
+    return
+  }
+
+  registrar({ expresion, resultado, modo: 'avanzado' })
+
+  const numero = typeof resultado === 'number' ? resultado : Number(resultado)
+  if (Number.isFinite(numero)) {
+    emit('resultado', numero)
+  }
+}
+
+function guardarEstadistica() {
+  guardar(`Media de [${listaEstadistica.value}]`, mediaGuardable.value)
+}
+
+function guardarCuadratica() {
+  guardar(
+    `Ecuación a=${coeficienteA.value}, b=${coeficienteB.value}, c=${coeficienteC.value}`,
+    raizGuardable.value,
+  )
+}
+
+function guardarSistema() {
+  guardar('Sistema 2×2: x', xSistemaGuardable.value)
+}
+
+function guardarEnteros() {
+  guardar(`MCD(${enteroA.value}, ${enteroB.value})`, mcdGuardable.value)
+}
+
+function guardarConversion() {
+  guardar(
+    `Convertir ${valorConversion.value} ${etiquetaUnidadOrigen.value} a ${primeraUnidad.value?.etiqueta ?? ''}`,
+    conversionGuardable.value,
+  )
+}
 
 watch(categoriaConversion, () => {
   unidadOrigen.value = unidadesCategoria.value[0]?.id ?? ''
 })
+
+watch(
+  () => props.recuperacion,
+  (recuperacion) => {
+    if (recuperacion && Number.isFinite(recuperacion.valor)) {
+      valorConversion.value = recuperacion.valor
+    }
+  },
+)
 </script>
 
 <template>
@@ -113,9 +194,17 @@ watch(categoriaConversion, () => {
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <article class="rounded-2xl border border-neon-cyan/30 bg-slate-900/80 p-4">
-        <h3 class="mb-3 text-sm font-bold uppercase tracking-widest text-neon-cyan">
-          Estadística
-        </h3>
+        <header class="mb-3 flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-widest text-neon-cyan">Estadística</h3>
+          <button
+            type="button"
+            :disabled="mediaGuardable === null"
+            :class="claseGuardar"
+            @click="guardarEstadistica"
+          >
+            Guardar media
+          </button>
+        </header>
 
         <label class="flex flex-col gap-1">
           <span :class="claseEtiqueta">Lista de números</span>
@@ -187,9 +276,19 @@ watch(categoriaConversion, () => {
       </article>
 
       <article class="rounded-2xl border border-neon-pink/30 bg-slate-900/80 p-4">
-        <h3 class="mb-3 text-sm font-bold uppercase tracking-widest text-neon-pink">
-          Ecuación de 2º grado
-        </h3>
+        <header class="mb-3 flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-widest text-neon-pink">
+            Ecuación de 2º grado
+          </h3>
+          <button
+            type="button"
+            :disabled="raizGuardable === null"
+            :class="claseGuardar"
+            @click="guardarCuadratica"
+          >
+            Guardar raíz
+          </button>
+        </header>
 
         <div class="grid grid-cols-3 gap-2">
           <label class="flex flex-col gap-1">
@@ -256,9 +355,17 @@ watch(categoriaConversion, () => {
       </article>
 
       <article class="rounded-2xl border border-neon-violet/30 bg-slate-900/80 p-4">
-        <h3 class="mb-3 text-sm font-bold uppercase tracking-widest text-neon-violet">
-          Sistema 2×2
-        </h3>
+        <header class="mb-3 flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-widest text-neon-violet">Sistema 2×2</h3>
+          <button
+            type="button"
+            :disabled="xSistemaGuardable === null"
+            :class="claseGuardar"
+            @click="guardarSistema"
+          >
+            Guardar x
+          </button>
+        </header>
 
         <div class="grid grid-cols-3 gap-2">
           <label class="flex flex-col gap-1">
@@ -313,9 +420,17 @@ watch(categoriaConversion, () => {
       </article>
 
       <article class="rounded-2xl border border-neon-green/30 bg-slate-900/80 p-4">
-        <h3 class="mb-3 text-sm font-bold uppercase tracking-widest text-neon-green">
-          Números enteros
-        </h3>
+        <header class="mb-3 flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-widest text-neon-green">Números enteros</h3>
+          <button
+            type="button"
+            :disabled="mcdGuardable === null"
+            :class="claseGuardar"
+            @click="guardarEnteros"
+          >
+            Guardar MCD
+          </button>
+        </header>
 
         <div class="grid grid-cols-2 gap-2">
           <label class="flex flex-col gap-1">
@@ -402,9 +517,17 @@ watch(categoriaConversion, () => {
       </article>
 
       <article class="rounded-2xl border border-neon-orange/30 bg-slate-900/80 p-4">
-        <h3 class="mb-3 text-sm font-bold uppercase tracking-widest text-neon-orange">
-          Conversor
-        </h3>
+        <header class="mb-3 flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-widest text-neon-orange">Conversor</h3>
+          <button
+            type="button"
+            :disabled="conversionGuardable === null"
+            :class="claseGuardar"
+            @click="guardarConversion"
+          >
+            Guardar valor
+          </button>
+        </header>
 
         <div class="grid gap-2">
           <label class="flex flex-col gap-1">

@@ -5,6 +5,7 @@ import {
   anexarDigito,
   aplicarMascara,
   formatearValores,
+  interpretarConSigno,
   obtenerBits,
   obtenerDigitosValidos,
   operarBinario,
@@ -77,6 +78,23 @@ export function useProgramador() {
     error.value = null
   }
 
+  function cargarValor(valor) {
+    try {
+      const texto = typeof valor === 'bigint' ? valor.toString() : String(valor).trim()
+      if (!/^[+-]?\d+$/.test(texto)) {
+        throw new Error('El valor debe ser un número entero')
+      }
+
+      valorActual.value = aplicarMascara(BigInt(texto), tamanoBits.value)
+      acumulado.value = null
+      operacionPendiente.value = null
+      esperandoNuevoValor.value = false
+      error.value = null
+    } catch (errorCargando) {
+      error.value = errorCargando.message
+    }
+  }
+
   function cambiarBase(accion) {
     const nuevaBase = Number(accion.slice(5))
     if (!BASES_VALIDAS.includes(nuevaBase)) {
@@ -147,25 +165,36 @@ export function useProgramador() {
 
   function resolverIgual() {
     if (operacionPendiente.value === null || acumulado.value === null) {
-      return
+      return null
     }
 
     try {
-      valorActual.value = operarBinario(
-        operacionPendiente.value,
+      const operacionActual = operacionPendiente.value
+      const primerOperando = interpretarConSigno(acumulado.value, tamanoBits.value)
+      const segundoOperando = interpretarConSigno(valorActual.value, tamanoBits.value)
+      const resultado = operarBinario(
+        operacionActual,
         acumulado.value,
         valorActual.value,
         tamanoBits.value,
       )
+      valorActual.value = resultado
       acumulado.value = null
       operacionPendiente.value = null
       esperandoNuevoValor.value = true
       error.value = null
+
+      const simbolos = { '*': '×', '/': '÷', '-': '−' }
+      return {
+        expresion: `${primerOperando.toString(10)} ${simbolos[operacionActual] ?? operacionActual} ${segundoOperando.toString(10)}`,
+        resultado: interpretarConSigno(resultado, tamanoBits.value).toString(10),
+      }
     } catch (errorCalculo) {
       error.value = errorCalculo.message
       acumulado.value = null
       operacionPendiente.value = null
       esperandoNuevoValor.value = true
+      return null
     }
   }
 
@@ -186,8 +215,7 @@ export function useProgramador() {
       return
     }
     if (accion === '=') {
-      resolverIgual()
-      return
+      return resolverIgual()
     }
     if (OPERACIONES_UNARIAS.has(accion.toUpperCase())) {
       aplicarUnaria(accion)
@@ -216,5 +244,6 @@ export function useProgramador() {
     tecla,
     operacion,
     bit,
+    cargarValor,
   }
 }

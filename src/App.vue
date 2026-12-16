@@ -1,14 +1,17 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { aVisible } from './lib/formato.js'
 import PantallaCalc from './components/PantallaCalc.vue'
 import TecladoBasico from './components/TecladoBasico.vue'
 import TecladoCientifico from './components/TecladoCientifico.vue'
 import PanelProgramador from './components/PanelProgramador.vue'
 import PanelAvanzado from './components/PanelAvanzado.vue'
+import PanelMemoria from './components/PanelMemoria.vue'
+import PanelHistorial from './components/PanelHistorial.vue'
 import SelectorModo from './components/SelectorModo.vue'
 import { useCalculadora } from './composables/useCalculadora.js'
 import { useProgramador } from './composables/useProgramador.js'
+import { useHistorial } from './composables/useHistorial.js'
 
 const modo = ref('basico')
 const {
@@ -22,6 +25,7 @@ const {
   retroceso,
   cambiarSigno,
   cambiarAngulo,
+  insertarValor,
   calcular,
 } = useCalculadora()
 const {
@@ -31,16 +35,45 @@ const {
   tecla: teclaProgramador,
   operacion: operacionProgramador,
   bit: cambiarBit,
+  cargarValor,
 } = useProgramador()
+const { registrar } = useHistorial()
+
+const recuperacionAvanzada = ref(null)
+const resultadoAvanzado = ref(null)
+
+const resultadoActual = computed(() => {
+  if (modo.value === 'basico' || modo.value === 'cientifico') {
+    return Number.isFinite(vistaPrevia.value) ? vistaPrevia.value : null
+  }
+
+  if (modo.value === 'programador') {
+    const numero = Number(valorProgramador.value.DEC)
+    return Number.isFinite(numero) ? numero : null
+  }
+
+  return resultadoAvanzado.value
+})
 
 const acciones = {
   C: borrar,
   '⌫': retroceso,
   '±': cambiarSigno,
-  '=': calcular,
 }
 
 function manejarTecla(valor) {
+  if (valor === '=') {
+    const operacion = calcular()
+    if (operacion) {
+      registrar({
+        expresion: aVisible(operacion.expresion),
+        resultado: operacion.resultado,
+        modo: modo.value === 'cientifico' ? 'cientifico' : 'basico',
+      })
+    }
+    return
+  }
+
   const accion = acciones[valor]
   if (accion) {
     accion()
@@ -48,6 +81,182 @@ function manejarTecla(valor) {
     pulsar(valor)
   }
 }
+
+function manejarOperacionProgramador(accion) {
+  const operacion = operacionProgramador(accion)
+  if (accion === '=' && operacion) {
+    registrar({
+      expresion: operacion.expresion,
+      resultado: operacion.resultado,
+      modo: 'programador',
+    })
+  }
+}
+
+function manejarResultadoAvanzado(valor) {
+  resultadoAvanzado.value = Number.isFinite(valor) ? valor : null
+}
+
+function insertarResultado(valor) {
+  if (modo.value === 'basico' || modo.value === 'cientifico') {
+    insertarValor(valor)
+    return
+  }
+
+  if (modo.value === 'programador') {
+    cargarValor(valor)
+    return
+  }
+
+  const numero = Number(valor)
+  if (Number.isFinite(numero)) {
+    recuperacionAvanzada.value = { valor: numero, id: Date.now() + Math.random() }
+  }
+}
+
+function usarEntradaHistorial(entrada) {
+  insertarResultado(entrada.resultado)
+}
+
+const TECLAS_BASICAS = new Set([
+  '0',
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  '.',
+  '+',
+  '-',
+  '*',
+  '/',
+  '(',
+  ')',
+  '^',
+  '%',
+  '!',
+  ',',
+])
+
+function esCampoDeTexto(elemento) {
+  if (!elemento) {
+    return false
+  }
+
+  return (
+    elemento.isContentEditable ||
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(elemento.tagName)
+  )
+}
+
+function esBotonConFoco(elemento) {
+  return Boolean(elemento && elemento.tagName === 'BUTTON')
+}
+
+function manejarTecladoCalculadora(evento) {
+  const tecla = evento.key
+
+  if (tecla === 'Enter' || tecla === '=') {
+    evento.preventDefault()
+    manejarTecla('=')
+    return
+  }
+
+  if (tecla === 'Backspace') {
+    evento.preventDefault()
+    retroceso()
+    return
+  }
+
+  if (tecla === 'Escape') {
+    evento.preventDefault()
+    borrar()
+    return
+  }
+
+  if (TECLAS_BASICAS.has(tecla)) {
+    evento.preventDefault()
+    pulsar(tecla)
+  }
+}
+
+function manejarTecladoProgramador(evento) {
+  const tecla = evento.key
+
+  if (tecla === 'Enter' || tecla === '=') {
+    evento.preventDefault()
+    manejarOperacionProgramador('=')
+    return
+  }
+
+  if (tecla === 'Backspace') {
+    evento.preventDefault()
+    teclaProgramador('⌫')
+    return
+  }
+
+  if (tecla === 'Escape') {
+    evento.preventDefault()
+    manejarOperacionProgramador('limpiar')
+    return
+  }
+
+  const simbolo = tecla.toUpperCase()
+  if (/^[0-9A-F]$/.test(simbolo)) {
+    if (!digitosValidos.value.includes(simbolo)) {
+      return
+    }
+
+    evento.preventDefault()
+    teclaProgramador(simbolo)
+    return
+  }
+
+  if (['+', '-', '*', '/', '%'].includes(tecla)) {
+    evento.preventDefault()
+    manejarOperacionProgramador(tecla === '%' ? 'mod' : tecla)
+    return
+  }
+
+  const operaciones = { '&': 'AND', '|': 'OR', '^': 'XOR' }
+  if (operaciones[tecla]) {
+    evento.preventDefault()
+    manejarOperacionProgramador(operaciones[tecla])
+  }
+}
+
+function manejarKeydown(evento) {
+  if (evento.ctrlKey || evento.metaKey || evento.altKey) {
+    return
+  }
+
+  if ((evento.key === 'Enter' || evento.key === ' ') && esBotonConFoco(evento.target)) {
+    return
+  }
+
+  if (esCampoDeTexto(evento.target) || modo.value === 'avanzado') {
+    return
+  }
+
+  if (modo.value === 'programador') {
+    manejarTecladoProgramador(evento)
+    return
+  }
+
+  manejarTecladoCalculadora(evento)
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', manejarKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', manejarKeydown)
+})
 </script>
 
 <template>
@@ -81,10 +290,19 @@ function manejarTecla(valor) {
         :digitos-validos="digitosValidos"
         :bits="bits"
         @tecla="teclaProgramador"
-        @operacion="operacionProgramador"
+        @operacion="manejarOperacionProgramador"
         @bit="cambiarBit"
       />
-      <PanelAvanzado v-else-if="modo === 'avanzado'" />
+      <PanelAvanzado
+        v-else-if="modo === 'avanzado'"
+        :recuperacion="recuperacionAvanzada"
+        @resultado="manejarResultadoAvanzado"
+      />
+
+      <div class="grid gap-4" :class="modo === 'avanzado' ? 'md:grid-cols-2' : 'grid-cols-1'">
+        <PanelMemoria :resultado-actual="resultadoActual" @recuperar="insertarResultado" />
+        <PanelHistorial @seleccionar="usarEntradaHistorial" />
+      </div>
     </div>
   </main>
 </template>

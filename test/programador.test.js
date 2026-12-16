@@ -231,3 +231,28 @@ test('el composable limpia y retrocede la entrada', () => {
   programador.operacion('limpiar')
   assert.equal(programador.valor.value.DEC, '0')
 })
+
+test('cargarValor reemplaza el valor actual y resolverIgual devuelve la operación', () => {
+  const programador = useProgramador()
+
+  programador.cargarValor('255')
+  assert.equal(programador.valor.value.DEC, '255')
+
+  programador.operacion('+')
+  escribir(programador, '1')
+  const resultado = programador.operacion('=')
+
+  assert.deepEqual(resultado, { expresion: '255 + 1', resultado: '256' })
+  assert.equal(programador.valor.value.DEC, '256')
+})
+
+test('cargarValor acepta negativos y rechaza decimales', () => {
+  const programador = useProgramador()
+
+  programador.cargarValor('-1')
+  assert.equal(programador.valor.value.DEC, '-1')
+
+  programador.cargarValor('1.5')
+  assert.match(programador.error.value, /entero/)
+  assert.equal(programador.valor.value.DEC, '-1')
+})

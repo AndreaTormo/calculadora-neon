@@ -97,9 +97,25 @@ export function useCalculadora() {
     return texto + ')'.repeat(Math.max(0, abiertos))
   }
 
+  function insertarValor(valor) {
+    const numero = typeof valor === 'number' ? valor : Number(valor)
+    if (!Number.isFinite(numero)) {
+      error.value = 'El valor insertado no es un número'
+      return
+    }
+
+    const texto = numero < 0 ? `(${String(numero)})` : String(numero)
+    if (esIgual.value) {
+      expresion.value = ''
+    }
+    expresion.value += texto
+    error.value = null
+    esIgual.value = false
+  }
+
   function calcular() {
     if (!expresion.value) {
-      return
+      return null
     }
 
     expresion.value = cerrarParentesisPendientes(expresion.value)
@@ -109,10 +125,12 @@ export function useCalculadora() {
       resultadoCalculado.value = resultado
       error.value = null
       esIgual.value = true
+      return { expresion: expresion.value, resultado }
     } catch (errorCalculando) {
       resultadoCalculado.value = null
       error.value = errorCalculando.message
       esIgual.value = true
+      return null
     }
   }
 
@@ -128,6 +146,7 @@ export function useCalculadora() {
     retroceso,
     cambiarSigno,
     cambiarAngulo,
+    insertarValor,
     calcular,
   }
 }
