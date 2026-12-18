@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { STORAGE_KEYS, guardarAlmacenamiento, leerAlmacenamiento } from './lib/almacenamiento.js'
 import { aVisible } from './lib/formato.js'
 import PantallaCalc from './components/PantallaCalc.vue'
 import TecladoBasico from './components/TecladoBasico.vue'
@@ -13,7 +14,18 @@ import { useCalculadora } from './composables/useCalculadora.js'
 import { useProgramador } from './composables/useProgramador.js'
 import { useHistorial } from './composables/useHistorial.js'
 
-const modo = ref('basico')
+const MODOS_VALIDOS = new Set(['basico', 'cientifico', 'programador', 'avanzado'])
+const modo = ref(
+  leerAlmacenamiento(
+    STORAGE_KEYS.MODO,
+    (valor) => typeof valor === 'string' && MODOS_VALIDOS.has(valor),
+    'basico',
+  ),
+)
+
+watch(modo, (nuevoModo) => {
+  guardarAlmacenamiento(STORAGE_KEYS.MODO, nuevoModo)
+})
 const {
   expresion,
   angulo,

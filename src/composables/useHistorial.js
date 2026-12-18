@@ -1,11 +1,59 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { STORAGE_KEYS, guardarAlmacenamiento, leerAlmacenamiento } from '../lib/almacenamiento.js'
 
 const MAX_ENTRADAS = 50
 const MODOS_VALIDOS = new Set(['basico', 'cientifico', 'programador', 'avanzado'])
-const historial = ref([])
+
+function esEntradaValida(entrada) {
+  if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) {
+    return false
+  }
+
+  if (typeof entrada.expresion !== 'string' || !entrada.expresion.trim()) {
+    return false
+  }
+
+  if (!MODOS_VALIDOS.has(entrada.modo)) {
+    return false
+  }
+
+  const { resultado } = entrada
+  if (typeof resultado === 'number') {
+    return Number.isFinite(resultado)
+  }
+
+  return typeof resultado === 'string' && resultado.trim().length > 0
+}
+
+function esHistorialValido(datos) {
+  return Array.isArray(datos) && datos.every(esEntradaValida)
+}
+
+const entradasIniciales = leerAlmacenamiento(STORAGE_KEYS.HISTORIAL, esHistorialValido, []).slice(
+  0,
+  MAX_ENTRADAS,
+)
+
+let siguienteId =
+  entradasIniciales.reduce((maximo, item) => {
+    return Number.isInteger(item.id) && item.id > maximo ? item.id : maximo
+  }, 0) + 1
+
+const historial = ref(
+  entradasIniciales.map((item, indice) => ({
+    ...item,
+    id: Number.isInteger(item.id) ? item.id : indice + 1,
+  })),
+)
 const hayHistorial = computed(() => historial.value.length > 0)
 
-let siguienteId = 1
+watch(
+  historial,
+  (nuevoHistorial) => {
+    guardarAlmacenamiento(STORAGE_KEYS.HISTORIAL, nuevoHistorial)
+  },
+  { deep: true },
+)
 
 function validarResultado(resultado) {
   if (resultado === null || resultado === undefined) {

@@ -1,7 +1,14 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { STORAGE_KEYS, guardarAlmacenamiento, leerAlmacenamiento } from '../lib/almacenamiento.js'
 
-const memoria = ref(0)
+const esMemoriaValida = (valor) => typeof valor === 'number' && Number.isFinite(valor)
+
+const memoria = ref(leerAlmacenamiento(STORAGE_KEYS.MEMORIA, esMemoriaValida, 0))
 const hayMemoria = computed(() => memoria.value !== 0)
+
+watch(memoria, (nuevoValor) => {
+  guardarAlmacenamiento(STORAGE_KEYS.MEMORIA, nuevoValor)
+})
 
 function convertirNumero(valor) {
   const numero = typeof valor === 'bigint' ? Number(valor) : valor
