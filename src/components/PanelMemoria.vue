@@ -28,7 +28,7 @@ const tieneResultado = computed(
 )
 
 const claseBoton =
-  'rounded-lg border px-2 py-2 font-mono text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40'
+  'min-h-[44px] rounded-lg border px-2 py-2 font-mono text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40'
 
 const botones = computed(() => [
   {

@@ -261,48 +261,54 @@ onUnmounted(() => {
 
 <template>
   <main
-    class="flex min-h-screen flex-col items-center gap-8 bg-slate-950 p-6 text-cyan-300"
-    :class="modo === 'avanzado' ? 'justify-start' : 'justify-center'"
+    class="flex min-h-screen flex-col items-center gap-6 bg-slate-950 px-3 py-6 text-cyan-300 sm:gap-8 sm:p-6"
+    :class="modo === 'avanzado' ? 'justify-start' : 'lg:justify-center'"
   >
-    <h1 class="text-4xl font-bold">Calculadora Neon</h1>
+    <h1 class="text-center text-3xl font-bold sm:text-4xl">Calculadora Neon</h1>
     <SelectorModo :modo="modo" @cambiar="modo = $event" />
     <div
-      class="flex w-full flex-col gap-4"
-      :class="modo === 'avanzado' ? 'max-w-5xl' : 'max-w-sm'"
+      class="grid w-full grid-cols-1 items-start gap-6"
+      :class="
+        modo === 'avanzado'
+          ? 'max-w-6xl lg:grid-cols-[minmax(0,1fr)_20rem]'
+          : 'max-w-sm lg:max-w-3xl lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]'
+      "
     >
-      <template v-if="modo === 'basico' || modo === 'cientifico'">
-        <PantallaCalc
-          :expresion="`${aVisible(expresion)}${esIgual ? ' =' : ''}`"
-          :resultado="vistaPrevia"
-          :error="error"
+      <div class="flex w-full flex-col gap-4">
+        <template v-if="modo === 'basico' || modo === 'cientifico'">
+          <PantallaCalc
+            :expresion="`${aVisible(expresion)}${esIgual ? ' =' : ''}`"
+            :resultado="vistaPrevia"
+            :error="error"
+          />
+          <TecladoBasico @tecla="manejarTecla" />
+          <TecladoCientifico
+            v-if="modo === 'cientifico'"
+            :angulo="angulo"
+            @tecla="manejarTecla"
+            @cambiar-angulo="cambiarAngulo"
+          />
+        </template>
+        <PanelProgramador
+          v-else-if="modo === 'programador'"
+          :valor="valorProgramador"
+          :digitos-validos="digitosValidos"
+          :bits="bits"
+          @tecla="teclaProgramador"
+          @operacion="manejarOperacionProgramador"
+          @bit="cambiarBit"
         />
-        <TecladoBasico @tecla="manejarTecla" />
-        <TecladoCientifico
-          v-if="modo === 'cientifico'"
-          :angulo="angulo"
-          @tecla="manejarTecla"
-          @cambiar-angulo="cambiarAngulo"
+        <PanelAvanzado
+          v-else-if="modo === 'avanzado'"
+          :recuperacion="recuperacionAvanzada"
+          @resultado="manejarResultadoAvanzado"
         />
-      </template>
-      <PanelProgramador
-        v-else-if="modo === 'programador'"
-        :valor="valorProgramador"
-        :digitos-validos="digitosValidos"
-        :bits="bits"
-        @tecla="teclaProgramador"
-        @operacion="manejarOperacionProgramador"
-        @bit="cambiarBit"
-      />
-      <PanelAvanzado
-        v-else-if="modo === 'avanzado'"
-        :recuperacion="recuperacionAvanzada"
-        @resultado="manejarResultadoAvanzado"
-      />
+      </div>
 
-      <div class="grid gap-4" :class="modo === 'avanzado' ? 'md:grid-cols-2' : 'grid-cols-1'">
+      <aside class="flex w-full flex-col gap-4">
         <PanelMemoria :resultado-actual="resultadoActual" @recuperar="insertarResultado" />
         <PanelHistorial @seleccionar="usarEntradaHistorial" />
-      </div>
+      </aside>
     </div>
   </main>
 </template>

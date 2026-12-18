@@ -49,7 +49,7 @@ function emitirPulsar() {
     type="button"
     :disabled="desactivado"
     :class="[
-      'h-20 w-20 rounded-full border-2 font-semibold shadow-[0_0_12px_#00f0ff66] transition-all hover:brightness-125 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40',
+      'aspect-square w-full max-w-[5rem] min-h-[44px] justify-self-center rounded-full border-2 px-1 text-sm font-semibold shadow-[0_0_12px_#00f0ff66] transition-all hover:brightness-125 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 sm:text-base',
       clases,
     ]"
     @click="emitirPulsar"
